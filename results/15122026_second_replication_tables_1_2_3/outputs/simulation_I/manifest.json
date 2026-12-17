@@ -1,0 +1,64 @@
+{
+  "config": {
+    "cases": [
+      1,
+      2,
+      3
+    ],
+    "sizes": [
+      1000,
+      2000
+    ],
+    "taus": [
+      0.25,
+      0.5,
+      0.75
+    ],
+    "repetitions": 200,
+    "train_fraction": 0.8,
+    "test_size": 5000,
+    "seed": 20261215,
+    "grid": {
+      "depth": [
+        1,
+        2,
+        3,
+        5
+      ],
+      "width": [
+        16,
+        32,
+        64
+      ],
+      "epochs": [
+        200,
+        500
+      ],
+      "batch": [
+        64,
+        128
+      ],
+      "patience": [
+        200,
+        300
+      ],
+      "lr": [
+        0.001,
+        0.005,
+        0.01,
+        0.05
+      ]
+    }
+  },
+  "software": {
+    "numpy": "2.4.6",
+    "scipy": "1.17.1",
+    "statsmodels": "0.14.6",
+    "torch": "2.13.0",
+    "R": "R version 4.6.1 (2026-06-24 ucrt) plaqr 2.0 quantreg 6.1"
+  },
+  "sources": {
+    "simulation.py": "ac31b3f113c1f57f56fe8e4d36200f62f91aeb53f3fe64ed32e5dd7d1b4eb21d",
+    "plaqr_density.R": "ff1e0d4dd9010bab4b495e492d757205d56c161f93b2ec80e8deb69123641bb6"
+  }
+}
