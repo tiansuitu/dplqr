@@ -1,4 +1,4 @@
-"""Zhong & Wang, Simulation I. No fitting or file creation on import."""
+"""Zhong & Wang, Simulation I, Case 3. Fit DPLQR at the median."""
 
 import hashlib
 import itertools
@@ -8,45 +8,32 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
-import tempfile
-import warnings
 from copy import deepcopy
 from statistics import NormalDist
 
 import numpy as np
 import pandas as pd
 from scipy.special import ndtr
-from scipy.stats import t
-from statsmodels.regression.quantile_regression import QuantReg
-from statsmodels.tools.sm_exceptions import ConvergenceWarning, IterationLimitWarning
 import torch
 from torch import nn
 
 BASE = Path(__file__).resolve().parent
-R_HELPER = BASE / "plaqr_density.R"
+R_HELPER = BASE / "density.R"
 THETA = np.array([1., -1.])
+TAU = 0.5
 CRITICAL = NormalDist().inv_cdf(.975)
-METHODS = ("LQR", "PLAQR", "DPLQR")
 
 
 def nuisance(z, case):
-    """Location m in (15). Quantile shifts enter only when scoring (16)."""
+    """Case 3 location in (15), also the median nuisance in (16)."""
+    if case != 3:
+        raise ValueError("This simulation supports only Case 3")
     z1, z2, z3, z4, z5, z6, z7, z8 = z.T
-    if case == 1:
-        return .56 * z.sum(axis=1)
-    if case == 2:
-        return .82 * (
-            (z1 - 1)**2 - z2**2 + 3 * abs(z3 - 1) + .6 * np.sin(np.pi * z4)
-            + np.log(z5 + .5) + np.sqrt(z6 + .5) + 3 * np.cos(.1 * np.pi * z7)
-            + 3 * (z8 - 1 + abs(z8 - 1))
-        )
-    if case == 3:
-        return .61 * (
-            np.exp(z1 * (1 + z2 - np.pi * z3 * z4) / 2) * (z5 + .2)
-            + z5 * (z4 - .3) / (abs(2 * z4 - 1) + 1)
-            + 2 * np.sin(z5) * abs(z5 * z6 - .6) + np.log(z6 + z7 * z8)
-        )
-    raise ValueError(f"Unknown case {case}")
+    return .61 * (
+        np.exp(z1 * (1 + z2 - np.pi * z3 * z4) / 2) * (z5 + .2)
+        + z5 * (z4 - .3) / (abs(2 * z4 - 1) + 1)
+        + 2 * np.sin(z5) * abs(z5 * z6 - .6) + np.log(z6 + z7 * z8)
+    )
 
 
 def covariates(rng, size):
@@ -205,29 +192,20 @@ def covariance(x, phi, tau, f0):
     return tau * (1 - tau) * np.linalg.solve(omega, np.eye(2)) / (len(x) * f0**2)
 
 
-def run_r(exe, folder, *args):
+def residual_density(exe, folder, residuals):
+    """Send only the fitted residuals to R and read the density at zero."""
     env = dict(os.environ, TMPDIR=str(folder), TEMP=str(folder), TMP=str(folder))
-    proc = subprocess.run([exe, "--vanilla", str(R_HELPER), *args], cwd=BASE,
-                          env=env, text=True, capture_output=True)
+    values = "".join(f"{r:.18e}\n" for r in residuals)
+    proc = subprocess.run([exe, "--vanilla", str(R_HELPER)], cwd=BASE,
+                          env=env, input=values, text=True, capture_output=True)
     if proc.returncode:
         raise RuntimeError(proc.stderr or proc.stdout)
-    return proc.stdout.strip()
-
-
-def plaqr_density(exe, out, train, test_z, residuals, tau):
-    x, z, y = train
-    with tempfile.TemporaryDirectory(dir=out) as tmp:
-        path = Path(tmp)
-        np.savetxt(path / "fit.csv", np.column_stack((y, x, z, residuals)), delimiter=",")
-        np.savetxt(path / "test.csv", test_z, delimiter=",")
-        run_r(exe, path, str(path), str(tau))
-        values = np.loadtxt(path / "result.txt")
-    if values.shape != (len(test_z) + 4,) or not np.isfinite(values).all():
-        raise ValueError("Invalid PLAQR predictions, interval or residual density")
-    return values[0], values[1:4], values[4:]
+    return float(proc.stdout)
 
 
 def fit_cell(data, tau, cfg, key, checkpoint, exe):
+    if tau != TAU:
+        raise ValueError("This simulation supports only the median (tau = 0.5)")
     train, valid, test_z, test_m = data
     x, z, y = train
     # Fit preprocessing on the estimation sample only, for both neural fits.
@@ -248,32 +226,17 @@ def fit_cell(data, tau, cfg, key, checkpoint, exe):
         residuals = y - x @ beta - model.m(tr[0][1]).flatten().numpy()
         m_deep = model.m(tensor((test_z - center) / scale)).flatten().numpy()
     phi = np.column_stack([projection(tr, va, j, hp, int(seeds[j+1])) for j in range(2)])
-    f0, additive, m_add = plaqr_density(exe, checkpoint.parent, train, test_z, residuals, tau)
+    f0 = residual_density(exe, checkpoint.parent, residuals)
     se = np.sqrt(covariance(x, phi, tau, f0)[0, 0])
 
-    # LQR includes an intercept. Both X columns are omitted from its nuisance.
-    design = np.column_stack((np.ones(len(y)), x, z))
-    with warnings.catch_warnings():
-        # Do not checkpoint an unconverged estimate as a completed replication.
-        warnings.simplefilter("error", ConvergenceWarning)
-        warnings.simplefilter("error", IterationLimitWarning)
-        linear = QuantReg(y, design).fit(q=tau, vcov="robust", max_iter=50000)
-    m_linear = linear.params[0] + test_z @ linear.params[3:]
-
-    truth = test_m + t.ppf(tau, df=3)
-
-    def record(estimate, lower, upper, prediction):
-        if not lower <= upper or prediction.shape != truth.shape:
-            raise ValueError("Invalid interval or test prediction shape")
-        ratio = np.mean((prediction - truth)**2) / np.mean(truth**2)
-        return dict(theta1=float(estimate), lower=float(lower), upper=float(upper),
-                    relative_mse=float(ratio))
-
-    return {
-        "LQR": record(linear.params[1], *np.asarray(linear.conf_int(alpha=.05))[1], m_linear),
-        "PLAQR": record(*additive, m_add),
-        "DPLQR": record(beta[0], beta[0] - CRITICAL * se, beta[0] + CRITICAL * se, m_deep),
-    }
+    # The symmetric t(3) errors have median zero.
+    truth = test_m
+    lower, upper = beta[0] - CRITICAL * se, beta[0] + CRITICAL * se
+    if not lower <= upper or m_deep.shape != truth.shape:
+        raise ValueError("Invalid interval or test prediction shape")
+    ratio = np.mean((m_deep - truth)**2) / np.mean(truth**2)
+    return {"DPLQR": dict(theta1=float(beta[0]), lower=float(lower),
+                          upper=float(upper), relative_mse=float(ratio))}
 
 
 def write_json(path, value):
@@ -290,8 +253,10 @@ def prepare(out, cfg, rscript):
            or "C:/Program Files/R/R-4.6.1/bin/Rscript.exe")
     out.mkdir(parents=True, exist_ok=True)
     torch.set_num_threads(1)
-    versions = {p: version(p) for p in ("numpy", "scipy", "statsmodels", "torch")}
-    versions["R"] = run_r(exe, out)
+    versions = {p: version(p) for p in ("numpy", "scipy", "torch")}
+    versions["R"] = subprocess.check_output(
+        [exe, "--version"], stderr=subprocess.STDOUT, text=True
+    ).strip()
     sources = {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
                for p in (Path(__file__), R_HELPER)}
     manifest = out / "manifest.json"
@@ -307,16 +272,20 @@ def prepare(out, cfg, rscript):
 
 
 def results(cfg, run_name, run_missing=True, rscript=None):
-    """Return only a complete, matched set of replicate records."""
+    """Return complete median DPLQR records for one sample size."""
     if not run_name or Path(run_name).name != run_name or run_name == "..":
         raise ValueError("Use a single folder name for the run")
     cfg = json.loads(json.dumps(cfg))  # Normalize notebook tuples to JSON arrays.
+    if cfg["cases"] != [3]:
+        raise ValueError("This simulation supports only Case 3")
+    if cfg["taus"] != [TAU]:
+        raise ValueError("This simulation supports only the median (tau = 0.5)")
+    if len(cfg["sizes"]) != 1:
+        raise ValueError("Run each sample size in its own notebook and output folder")
     if (cfg["repetitions"] < 2 or cfg["test_size"] < 1 or not 0 < cfg["train_fraction"] < 1
-            or not all(0 < q < 1 for q in cfg["taus"])
-            or not set(cfg["cases"]) <= {1, 2, 3}
             or any(w % 2 for w in cfg["grid"]["width"])):
-        raise ValueError("Check cases, quantiles, sample counts, split and even widths")
-    for values in [cfg["cases"], cfg["sizes"], cfg["taus"], *cfg["grid"].values()]:
+        raise ValueError("Check sample counts, split and even widths")
+    for values in [cfg["sizes"], *cfg["grid"].values()]:
         if not values or len(set(values)) != len(values) or min(values) <= 0:
             raise ValueError("Each design or grid axis needs distinct positive values")
 
@@ -329,25 +298,21 @@ def results(cfg, run_name, run_missing=True, rscript=None):
             raise ValueError("Use the settings and run name of an existing run for table-only mode")
 
     rows = []
-    for key in itertools.product(cfg["cases"], cfg["sizes"], range(1, cfg["repetitions"] + 1)):
-        case, n, rep = key
-        data = None
-        for tau in cfg["taus"]:
-            stem = f"case{case}_n{n}_rep{rep:03}_tau{tau}"
-            path, checkpoint = out / (stem + ".json"), out / (stem + ".pt")
-            if not path.exists():
-                if not run_missing:
-                    raise FileNotFoundError(f"Incomplete run. Missing {path.name}")
-                if data is None:
-                    data = dataset(key, cfg)
-                cell = fit_cell(data, tau, cfg, key, checkpoint, exe)
-                write_json(path, cell)
-                checkpoint.unlink(missing_ok=True)
-            cell = json.loads(path.read_text(encoding="utf-8"))
-            if set(cell) != set(METHODS):
-                raise ValueError(f"Incomplete method set in {path.name}")
-            for method in METHODS:
-                rows.append(dict(case=case, n=n, rep=rep, tau=tau, method=method, **cell[method]))
+    n = cfg["sizes"][0]
+    for rep in range(1, cfg["repetitions"] + 1):
+        key = (3, n, rep)  # Keep the same draws regardless of kernel or execution order.
+        stem = f"case3_n{n}_rep{rep:03}_tau{TAU}"
+        path, checkpoint = out / (stem + ".json"), out / (stem + ".pt")
+        if not path.exists():
+            if not run_missing:
+                raise FileNotFoundError(f"Incomplete run. Missing {path.name}")
+            cell = fit_cell(dataset(key, cfg), TAU, cfg, key, checkpoint, exe)
+            write_json(path, cell)
+            checkpoint.unlink(missing_ok=True)
+        cell = json.loads(path.read_text(encoding="utf-8"))
+        if set(cell) != {"DPLQR"}:
+            raise ValueError(f"Expected only DPLQR in {path.name}")
+        rows.append(dict(case=3, n=n, rep=rep, tau=TAU, method="DPLQR", **cell["DPLQR"]))
 
     frame = pd.DataFrame(rows)
     if not np.isfinite(frame[["theta1", "lower", "upper", "relative_mse"]]).all().all():
@@ -355,41 +320,64 @@ def results(cfg, run_name, run_missing=True, rscript=None):
     return frame
 
 
+def summarize(raw):
+    """Compute the three tables from unrounded replication records."""
+    target = THETA[0]
+    rows = raw.assign(error=raw.theta1 - target,
+                      covered=(raw.lower <= target) & (target <= raw.upper))
+    return rows.groupby(["case", "n", "tau", "method"]).agg(
+        bias=("error", "mean"),
+        sd=("theta1", "std"),  # sample SD, denominator Q - 1
+        coverage=("covered", "mean"),
+        relative_mse=("relative_mse", "mean"),
+    )
+
+
+def combined_summary(cfg, run_prefix):
+    """Read both sizes without launching fits. Return None until both runs match and finish."""
+    frames = []
+    reference = None
+    for n in (1000, 2000):
+        name = f"{run_prefix}_n{n}"
+        manifest = BASE / "outputs" / name / "manifest.json"
+        if not manifest.is_file():
+            return None
+        spec = json.loads(manifest.read_text(encoding="utf-8"))
+        expected = json.loads(json.dumps(dict(cfg, sizes=[n])))
+        if spec.pop("config") != expected or (reference is not None and reference != spec):
+            return None
+        reference = spec  # Require identical fitting code, R helper and software.
+        try:
+            frames.append(results(expected, name, run_missing=False))
+        except FileNotFoundError:
+            return None
+    return summarize(pd.concat(frames, ignore_index=True))
+
+
 def table_html(summary, cfg, number):
-    """Published column groups, row spans and precision (JBES p. 609)."""
-    labels = {1: "linear", 2: "additive", 3: "deep"}
+    """Show the Case 3 DPLQR results with the precision used on JBES p. 609."""
     titles = {
         1: "Bias and standard deviation (in parentheses) of θ̂₁",
         2: "Empirical coverage probability of the 95% confidence interval for θ₁",
         3: "Relative mean squared error of m̂",
     }
     sizes, taus = cfg["sizes"], cfg["taus"]
-    with_theta = number in (1, 2)
-    groups = "".join(f'<th colspan="3">τ = {q:.2f}</th>' for q in taus)
-    methods = "".join(f"<th>{method}</th>" for _ in taus for method in METHODS)
-    header = "<th>θ</th>" if with_theta else ""
+    columns = "".join(f'<th scope="col">τ = {q:.2f}</th>' for q in taus)
     table = [f'<table class="zw"><caption><b>Table {number}.</b> {titles[number]} '
-             'for the LQR, PLAQR and DPLQR methods under homoscedastic random errors.</caption>',
-             f'<thead><tr><th colspan="{2 + int(with_theta)}"></th>{groups}</tr>',
-             f'<tr>{header}<th>Case</th><th><i>n</i></th>{methods}</tr></thead><tbody>']
-    for i, case in enumerate(cfg["cases"]):
-        for j, n in enumerate(sizes):
-            table.append("<tr>")
-            if with_theta and i == j == 0:
-                table.append(f'<td rowspan="{len(sizes) * len(cfg["cases"])}">θ₁</td>')
-            if j == 0:
-                table.append(f'<td rowspan="{len(sizes)}">Case {case}<br>({labels[case]})</td>')
-            table.append(f"<td>{n}</td>")
-            for q, method in itertools.product(taus, METHODS):
-                row = summary.loc[(case, n, q, method)]
-                if number == 1:
-                    value = f"{row.bias:.4f}<br>({row.sd:.4f})"
-                elif number == 2:
-                    value = f"{row.coverage:.3f}"
-                else:
-                    value = f"{row.relative_mse:.4f}"
-                table.append(f"<td>{value}</td>")
-            table.append("</tr>")
+             'for DPLQR in Case 3 with homoscedastic errors.</caption>',
+             f'<thead><tr><th scope="col"><i>n</i></th>{columns}</tr></thead><tbody>']
+    for n in sizes:
+        table.append(f'<tr><th scope="row">{n}</th>')
+        for q in taus:
+            row = summary.loc[(3, n, q, "DPLQR")]
+            if number == 1:
+                value = f"{row.bias:.4f}<br>({row.sd:.4f})"
+            elif number == 2:
+                value = f"{row.coverage:.3f}"
+            else:
+                value = f"{row.relative_mse:.4f}"
+            table.append(f"<td>{value}</td>")
+        table.append("</tr>")
     return "".join(table) + "</tbody></table>"
 
 
@@ -400,9 +388,17 @@ def tables_html(summary, cfg):
     .zw caption {caption-side:top; text-align:left; padding:0 0 .6em; color:inherit}
     .zw :is(td,th) {text-align:center; vertical-align:middle; padding:.3em .5em;
                     white-space:nowrap; font-weight:400; border:0}
-    .zw thead tr:last-child, .zw thead tr:first-child th:not(:first-child) {
-        border-bottom:1px solid #4969a5}
+    .zw thead tr {border-bottom:1px solid #4969a5}
     .zw tbody tr:nth-child(odd), .zw tbody tr:nth-child(even) {background:transparent}
     </style>"""
     return style + "".join(table_html(summary, cfg, i) for i in (1, 2, 3))
+
+
+def save_tables(summary, cfg, path):
+    """Save a standalone copy of exactly the tables displayed in the notebook."""
+    tables = tables_html(summary, cfg)
+    title = "Simulation I · Case 3 DPLQR · τ = 0.5"
+    path.write_text(f'<!doctype html><meta charset="utf-8"><title>{title}</title>' + tables,
+                    encoding="utf-8")
+    return tables
 

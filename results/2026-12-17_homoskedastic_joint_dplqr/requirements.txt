@@ -1,0 +1,7 @@
+numpy
+scipy
+matplotlib>=3.6
+torch>=2.0
+# Imported by the repository's dqAux.py
+pandas
+torchtuples==0.2.2
