@@ -1,0 +1,91 @@
+{
+  "format_version": 1,
+  "architecture": {
+    "class": "dqNetSparse",
+    "dim_lin": 2,
+    "dim_nonpar": 8,
+    "dim_output": 1,
+    "nominal_depth": 3,
+    "hidden_layers": 4,
+    "width": 16,
+    "activation": "ReLU",
+    "dropout": 1e-05,
+    "sparsity_ratio": 0.5,
+    "linear_bias": false,
+    "nonlinear_bias": true,
+    "dtype": "float32"
+  },
+  "hyperparameters": {
+    "depth": 3,
+    "width": 16,
+    "epochs": 500,
+    "batch_size": 64,
+    "patience": 300,
+    "learning_rate": 0.005
+  },
+  "seeds": {
+    "initialization": 15361309437456412508,
+    "mask": 3209771187,
+    "minibatch": 403657833104385423,
+    "dropout": 3784697251633973248
+  },
+  "preprocessing": {
+    "x_transform": "identity",
+    "z_mean": [
+      0.965910004049917,
+      0.9766794850858791,
+      1.0053983022799597,
+      1.008514023129215,
+      1.0044012635745097,
+      0.975869661434729,
+      0.9894081955073663,
+      1.0044448326097184
+    ],
+    "z_scale": [
+      0.5585548001025675,
+      0.5770394838900094,
+      0.5608724343262758,
+      0.5746981926147413,
+      0.5699318990343698,
+      0.5635191794917387,
+      0.5683406698198571,
+      0.5751520671587635
+    ]
+  },
+  "theta_hat": [
+    0.9453480839729309,
+    -0.9035778045654297
+  ],
+  "mask_keys": [
+    "nonparLinearList.0.mask",
+    "nonparLinearList.1.mask",
+    "nonparLinearList.2.mask"
+  ],
+  "optimizer_stage": "before_clipping",
+  "best_epoch": 64,
+  "best_validation_loss": 0.3143799304962158,
+  "epochs_completed": 364,
+  "patience_used": 300,
+  "stopped_early": true,
+  "stop_reason": "patience",
+  "context": {
+    "experiment_id": "94b86043d44583fff58ac67e6b62716e263350282fba374e868144d4c84becc5",
+    "n": 1000,
+    "replication": 16,
+    "master_seed": 20261225,
+    "data_seeds": {
+      "covariates": 8678503589907779971,
+      "errors": 7088341323481461708,
+      "split": 7746384332770950033,
+      "test_covariates": 15484681189224410065,
+      "test_errors": 18226059761949174060
+    },
+    "specification": "original",
+    "shared_arrays_sha256": "6ee4191e7b967e3d1020520e7e4c49fbb1631330c3cb5e82190f40f117dc9d8d"
+  },
+  "candidate": 214,
+  "final_checkpoint": "checkpoint_after_clipping.pt",
+  "selection_checkpoint": "checkpoint_before_clipping.pt",
+  "shared_data": "../shared_data.npz",
+  "clipped_parameters": "nonlinear weights and biases only, [-1, 1]"
+}

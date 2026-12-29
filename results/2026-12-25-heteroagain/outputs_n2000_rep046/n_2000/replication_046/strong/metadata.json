@@ -1,0 +1,91 @@
+{
+  "format_version": 1,
+  "architecture": {
+    "class": "dqNetSparse",
+    "dim_lin": 2,
+    "dim_nonpar": 8,
+    "dim_output": 1,
+    "nominal_depth": 3,
+    "hidden_layers": 4,
+    "width": 32,
+    "activation": "ReLU",
+    "dropout": 1e-05,
+    "sparsity_ratio": 0.5,
+    "linear_bias": false,
+    "nonlinear_bias": true,
+    "dtype": "float32"
+  },
+  "hyperparameters": {
+    "depth": 3,
+    "width": 32,
+    "epochs": 200,
+    "batch_size": 128,
+    "patience": 200,
+    "learning_rate": 0.01
+  },
+  "seeds": {
+    "initialization": 7746636560608708632,
+    "mask": 217251301,
+    "minibatch": 5051535908747528055,
+    "dropout": 11258038137198272393
+  },
+  "preprocessing": {
+    "x_transform": "identity",
+    "z_mean": [
+      1.0096831414279175,
+      0.9927178382266802,
+      1.0121094691093875,
+      0.9881594649742064,
+      1.0040706245622963,
+      0.9909993955910988,
+      0.995464223830755,
+      0.9926505438459278
+    ],
+    "z_scale": [
+      0.5784745694592153,
+      0.5669217986901762,
+      0.5858842918171057,
+      0.566948470038274,
+      0.5772423313408397,
+      0.5819344578203139,
+      0.5709412019332013,
+      0.5890786805578544
+    ]
+  },
+  "theta_hat": [
+    0.7758805751800537,
+    -0.6590277552604675
+  ],
+  "mask_keys": [
+    "nonparLinearList.0.mask",
+    "nonparLinearList.1.mask",
+    "nonparLinearList.2.mask"
+  ],
+  "optimizer_stage": "before_clipping",
+  "best_epoch": 17,
+  "best_validation_loss": 0.7466773390769958,
+  "epochs_completed": 200,
+  "patience_used": 183,
+  "stopped_early": false,
+  "stop_reason": "epoch_limit",
+  "context": {
+    "experiment_id": "94b86043d44583fff58ac67e6b62716e263350282fba374e868144d4c84becc5",
+    "n": 2000,
+    "replication": 46,
+    "master_seed": 20261225,
+    "data_seeds": {
+      "covariates": 1055641373673385345,
+      "errors": 8622900727581762390,
+      "split": 2373742621402435531,
+      "test_covariates": 3507286192845610387,
+      "test_errors": 17273533120692206141
+    },
+    "specification": "strong",
+    "shared_arrays_sha256": "5f60c5254002292eafb99202fc79d22b44333884e31ae8b344dabfad8592b96b"
+  },
+  "candidate": 235,
+  "final_checkpoint": "checkpoint_after_clipping.pt",
+  "selection_checkpoint": "checkpoint_before_clipping.pt",
+  "shared_data": "../shared_data.npz",
+  "clipped_parameters": "nonlinear weights and biases only, [-1, 1]"
+}

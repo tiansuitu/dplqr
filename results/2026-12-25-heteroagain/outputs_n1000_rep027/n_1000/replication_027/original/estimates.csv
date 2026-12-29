@@ -1,0 +1,3 @@
+stage,is_final,candidate,best_epoch,theta_1,theta_2
+before_clipping,False,54,57,0.960825502872467,-0.7340002655982971
+after_clipping,True,54,57,0.960825502872467,-0.7340002655982971

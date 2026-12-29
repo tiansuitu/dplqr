@@ -1,0 +1,90 @@
+{
+  "format_version": 1,
+  "architecture": {
+    "class": "dqNetSparse",
+    "dim_lin": 2,
+    "dim_nonpar": 8,
+    "dim_output": 1,
+    "nominal_depth": 2,
+    "hidden_layers": 3,
+    "width": 32,
+    "activation": "ReLU",
+    "dropout": 1e-05,
+    "sparsity_ratio": 0.5,
+    "linear_bias": false,
+    "nonlinear_bias": true,
+    "dtype": "float32"
+  },
+  "hyperparameters": {
+    "depth": 2,
+    "width": 32,
+    "epochs": 500,
+    "batch_size": 64,
+    "patience": 200,
+    "learning_rate": 0.01
+  },
+  "seeds": {
+    "initialization": 16594997788298796733,
+    "mask": 3895593107,
+    "minibatch": 833944809611361680,
+    "dropout": 4596950985302675153
+  },
+  "preprocessing": {
+    "x_transform": "identity",
+    "z_mean": [
+      1.023252281843666,
+      0.9940265319138234,
+      1.0048907995519423,
+      1.0048248228304704,
+      1.0187250991387073,
+      1.0024859253409932,
+      1.0065336408103278,
+      0.9967192268865389
+    ],
+    "z_scale": [
+      0.569988705329478,
+      0.5758474612284588,
+      0.573837572334273,
+      0.5700320200657648,
+      0.5784723586188194,
+      0.5760816627563488,
+      0.5744783046698397,
+      0.578832531403331
+    ]
+  },
+  "theta_hat": [
+    1.0255365371704102,
+    -1.0370862483978271
+  ],
+  "mask_keys": [
+    "nonparLinearList.0.mask",
+    "nonparLinearList.1.mask"
+  ],
+  "optimizer_stage": "before_clipping",
+  "best_epoch": 36,
+  "best_validation_loss": 0.40321242809295654,
+  "epochs_completed": 236,
+  "patience_used": 200,
+  "stopped_early": true,
+  "stop_reason": "patience",
+  "context": {
+    "experiment_id": "94b86043d44583fff58ac67e6b62716e263350282fba374e868144d4c84becc5",
+    "n": 2000,
+    "replication": 45,
+    "master_seed": 20261225,
+    "data_seeds": {
+      "covariates": 16566373145972145452,
+      "errors": 15288040938648064275,
+      "split": 12169778854862010878,
+      "test_covariates": 14398489909839267503,
+      "test_errors": 1685178287513897877
+    },
+    "specification": "original",
+    "shared_arrays_sha256": "caa40ccf6daa27d1b7a580fae5a3a92beccd2adab5fdab5403552ae1ec1948f7"
+  },
+  "candidate": 147,
+  "final_checkpoint": "checkpoint_after_clipping.pt",
+  "selection_checkpoint": "checkpoint_before_clipping.pt",
+  "shared_data": "../shared_data.npz",
+  "clipped_parameters": "nonlinear weights and biases only, [-1, 1]"
+}
