@@ -1,0 +1,91 @@
+{
+  "format_version": 1,
+  "architecture": {
+    "class": "dqNetSparse",
+    "dim_lin": 2,
+    "dim_nonpar": 8,
+    "dim_output": 1,
+    "nominal_depth": 3,
+    "hidden_layers": 4,
+    "width": 16,
+    "activation": "ReLU",
+    "dropout": 1e-05,
+    "sparsity_ratio": 0.5,
+    "linear_bias": false,
+    "nonlinear_bias": true,
+    "dtype": "float32"
+  },
+  "hyperparameters": {
+    "depth": 3,
+    "width": 16,
+    "epochs": 200,
+    "batch_size": 64,
+    "patience": 200,
+    "learning_rate": 0.05
+  },
+  "seeds": {
+    "initialization": 6345817354695579978,
+    "mask": 149614664,
+    "minibatch": 5961472921468280646,
+    "dropout": 57206097486260507
+  },
+  "preprocessing": {
+    "x_transform": "identity",
+    "z_mean": [
+      0.9828509453459323,
+      1.0000790650855043,
+      0.999937681859604,
+      1.0039275809952746,
+      0.9909313025969485,
+      0.9835774193833279,
+      0.9911509526922653,
+      0.9915824465281483
+    ],
+    "z_scale": [
+      0.5676904126771151,
+      0.5764272881842654,
+      0.574559806622299,
+      0.5778935366946296,
+      0.5834210971222851,
+      0.5720559057584015,
+      0.5846759474721999,
+      0.5767769556447238
+    ]
+  },
+  "theta_hat": [
+    0.9220767021179199,
+    -1.0384974479675293
+  ],
+  "mask_keys": [
+    "nonparLinearList.0.mask",
+    "nonparLinearList.1.mask",
+    "nonparLinearList.2.mask"
+  ],
+  "optimizer_stage": "before_clipping",
+  "best_epoch": 18,
+  "best_validation_loss": 0.6885818243026733,
+  "epochs_completed": 200,
+  "patience_used": 182,
+  "stopped_early": false,
+  "stop_reason": "epoch_limit",
+  "context": {
+    "experiment_id": "58d0dc567f62cc8cb5fa964b229a9bd7c36a6149ead6283ebbdbd52cb9a20e98",
+    "n": 5000,
+    "replication": 8,
+    "master_seed": 20261225,
+    "data_seeds": {
+      "covariates": 17101981638132474026,
+      "errors": 5696944914189190016,
+      "split": 9567997203128749997,
+      "test_covariates": 16804926011527356574,
+      "test_errors": 3088916650769841687
+    },
+    "specification": "strong",
+    "shared_arrays_sha256": "ac82ccf82120640122e822628ac7d66b677fd7e4df3a99906d8b3ef855a397e8"
+  },
+  "candidate": 196,
+  "final_checkpoint": "checkpoint_after_clipping.pt",
+  "selection_checkpoint": "checkpoint_before_clipping.pt",
+  "shared_data": "../shared_data.npz",
+  "clipped_parameters": "nonlinear weights and biases only, [-1, 1]"
+}
