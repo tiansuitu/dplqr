@@ -11,7 +11,7 @@ from run_oracle_diag import solve_qr
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
-OUTPUT = HERE / "output_E"
+OUTPUT = HERE / "outputs"
 sys.path.insert(0, str(ROOT))
 from storage import write_csv
 
@@ -74,9 +74,9 @@ def main():
                 })
 
     OUTPUT.mkdir(parents=True, exist_ok=True)
-    write_csv(OUTPUT / "replications.csv", rep_rows)
-    write_csv(OUTPUT / "summary.csv", summary_rows)
-    print((OUTPUT / "summary.csv").read_text(encoding="utf-8"), end="")
+    write_csv(OUTPUT / "E_replications.csv", rep_rows)
+    write_csv(OUTPUT / "E_summary.csv", summary_rows)
+    print((OUTPUT / "E_summary.csv").read_text(encoding="utf-8"), end="")
 
 
 if __name__ == "__main__":

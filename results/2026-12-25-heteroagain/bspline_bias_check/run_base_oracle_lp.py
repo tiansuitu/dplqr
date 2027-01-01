@@ -1,4 +1,12 @@
-"""Apples-to-apples check: 4D exact LP on (X, phi*) using frozen unaugmented baseline NN (before clipping)."""
+"""Exact-LP diagnostics using the frozen unaugmented baseline NN nuisance (before clipping).
+
+Computes on the strong heteroskedastic (d=2) DGP:
+  - E:           2D LP on X, same training sample (N = 0.8n)
+  - E_indep:     2D LP on X, independent test sample (first N rows)
+  - E_indep_int: 3D LP on (X, 1), independent test sample (first N rows)
+  - B_base:      4D LP on (X, 1, phi*), same training sample
+  - C_base:      4D LP on (X, 1, phi*), independent test sample (first N rows)
+"""
 import csv
 import json
 import math
@@ -44,15 +52,22 @@ def main():
             N = len(train)
             phi_train = oracle.oracle_features(Z[train])
             phi_test = oracle.oracle_features(test_Z[:N])
+            y_tr = Y[train] - m_base[train]
+            y_te = test_Y[:N] - m_base_test[:N]
+            ones = np.ones(N, dtype=np.float64)
 
-            theta_E = solve_qr(X[train], Y[train] - m_base[train], tau=0.5)
-            theta_B_base = solve_qr(np.column_stack((X[train], phi_train)), Y[train] - m_base[train], tau=0.5)[:2]
-            theta_C_base = solve_qr(np.column_stack((test_X[:N], phi_test)), test_Y[:N] - m_base_test[:N], tau=0.5)[:2]
+            theta_E = solve_qr(X[train], y_tr, tau=0.5)
+            theta_E_indep = solve_qr(test_X[:N], y_te, tau=0.5)
+            theta_E_indep_int = solve_qr(np.column_stack((test_X[:N], ones)), y_te, tau=0.5)[:2]
+            theta_B_base = solve_qr(np.column_stack((X[train], phi_train)), y_tr, tau=0.5)[:2]
+            theta_C_base = solve_qr(np.column_stack((test_X[:N], phi_test)), y_te, tau=0.5)[:2]
 
             row = {
                 "n": n, "N": N, "rep": rep,
                 "base_theta_1": float(baseline["theta_1"]), "base_theta_2": float(baseline["theta_2"]),
                 "E_theta_1": float(theta_E[0]), "E_theta_2": float(theta_E[1]),
+                "E_indep_theta_1": float(theta_E_indep[0]), "E_indep_theta_2": float(theta_E_indep[1]),
+                "E_indep_int_theta_1": float(theta_E_indep_int[0]), "E_indep_int_theta_2": float(theta_E_indep_int[1]),
                 "B_base_theta_1": float(theta_B_base[0]), "B_base_theta_2": float(theta_B_base[1]),
                 "C_base_theta_1": float(theta_C_base[0]), "C_base_theta_2": float(theta_C_base[1]),
             }
@@ -66,15 +81,22 @@ def main():
             coef = f"theta_{j}"
             base_a = np.array([r[f"base_{coef}"] for r in n_rows])
             e_a = np.array([r[f"E_{coef}"] for r in n_rows])
+            ei_a = np.array([r[f"E_indep_{coef}"] for r in n_rows])
+            eii_a = np.array([r[f"E_indep_int_{coef}"] for r in n_rows])
             bb_a = np.array([r[f"B_base_{coef}"] for r in n_rows])
             cb_a = np.array([r[f"C_base_{coef}"] for r in n_rows])
             for method, errors in (
                 ("baseline", base_a - t_val),
                 ("E", e_a - t_val),
+                ("E_indep", ei_a - t_val),
+                ("E_indep_int", eii_a - t_val),
                 ("B_base", bb_a - t_val),
                 ("C_base", cb_a - t_val),
+                ("E_indep_minus_E", ei_a - e_a),
                 ("B_base_minus_E", bb_a - e_a),
                 ("C_base_minus_B_base", cb_a - bb_a),
+                ("C_base_minus_E_indep", cb_a - ei_a),
+                ("C_base_minus_E_indep_int", cb_a - eii_a),
             ):
                 bias = float(errors.mean())
                 mcse = float(errors.std(ddof=1) / math.sqrt(count)) if count > 1 else math.nan
