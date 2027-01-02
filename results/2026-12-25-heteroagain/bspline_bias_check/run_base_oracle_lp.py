@@ -4,8 +4,8 @@ Computes on the strong heteroskedastic (d=2) DGP:
   - E:           2D LP on X, same training sample (N = 0.8n)
   - E_indep:     2D LP on X, independent test sample (first N rows)
   - E_indep_int: 3D LP on (X, 1), independent test sample (first N rows)
-  - B_base:      4D LP on (X, 1, phi*), same training sample
-  - C_base:      4D LP on (X, 1, phi*), independent test sample (first N rows)
+  - B_base:      4D LP on (X, phi_1*, phi_2*) (no intercept), same training sample
+  - C_base:      4D LP on (X, phi_1*, phi_2*) (no intercept), independent test sample (first N rows)
 """
 import csv
 import json

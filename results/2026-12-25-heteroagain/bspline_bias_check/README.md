@@ -5,26 +5,27 @@ Diagnostic experiments investigating why the baseline deep partially linear quan
 ## DGP & Shared Setup
 - **Parent experiment:** `../simulation_config.json` (Zhong & Wang 2024, Simulation II, Case 6 with deep nuisance \(m_0(Z)\) from Case 3).
 - **Setting:** Strong heteroskedasticity (`d = 2`), \(\tau = 0.5\), \(\theta_0 = (1, -1)^\top\), `train_fraction = 0.8` (\(N = 800\) for \(n = 1000\); \(N = 1600\) for \(n = 2000\)), 50 replications (`rep = 0..49`), `n_test = 5000` independent test observations per replication.
-- **Oracle heteroskedasticity feature:** \(\varphi^*(Z) = \Phi(\overline{Z} - 1)\), with 2D feature block `(1, phi*(Z))` in `run_oracle.oracle_features`.
+- **Oracle least favorable direction:** \(\varphi^*(Z) = (\varphi_1^*(Z), \varphi_2^*(Z))^\top = \mathbb{E}[f_0(X,Z) X \mid Z] / \mathbb{E}[f_0(X,Z) \mid Z]\), computed as a 2D feature block `(phi_1*(Z), phi_2*(Z))` via 48-point Gauss-Hermite quadrature in `run_oracle.oracle_features` (no intercept column).
 - **Reported metric:** \(\sqrt{N}\)-scaled bias \(\sqrt{N}\,\overline{(\hat\theta - \theta_0)}\) and its Monte Carlo standard error (MCSE) across the 50 replications.
 
 ## Estimator Definitions
 
 ### 1. Oracle-augmented Stage-1 NN family (`run_oracle_diag.py` → `outputs/oracle_diag_summary.csv`)
-Uses a retrained Stage-1 neural network \(\widehat{m}_w(Z)\) trained jointly with `(X, 1, phi*(Z))` via Adam (before clipping), plus the true nuisance \(m_0(Z)\):
+Uses a retrained Stage-1 neural network \(\widehat{m}_w(Z)\) trained jointly with `(X, phi_1*(Z), phi_2*(Z))` (no intercept) via Adam (before clipping), plus the true nuisance \(m_0(Z)\):
 - **`baseline`**: Original unaugmented DPLQR estimator (after clipping, from `../outputs_n*/.../strong/estimates.csv`).
-- **`A`**: Joint Adam with `(X, 1, phi*(Z))` (before clipping).
-- **`B`**: Frozen \(\widehat{m}_w(Z)\) + exact 4D LP median regression on `(X, 1, phi*(Z))`, **same** training sample (`N`).
-- **`C`**: Frozen \(\widehat{m}_w(Z)\) + exact 4D LP median regression on `(X, 1, phi*(Z))`, **independent** test sample (first `N` rows).
-- **`D`**: True \(m_0(Z)\) + exact 4D LP median regression on `(X, 1, phi*(Z))`, **independent** test sample (first `N` rows).
+- **`A`**: Joint Adam with `(X, phi_1*(Z), phi_2*(Z))` (no intercept) (before clipping).
+- **`B`**: Frozen \(\widehat{m}_w(Z)\) + exact 4D LP median regression on `(X, phi_1*(Z), phi_2*(Z))` (no intercept), **same** training sample (`N`).
+- **`C`**: Frozen \(\widehat{m}_w(Z)\) + exact 4D LP median regression on `(X, phi_1*(Z), phi_2*(Z))` (no intercept), **independent** test sample (first `N` rows).
+- **`D`**: True \(m_0(Z)\) + exact 4D LP median regression on `(X, phi_1*(Z), phi_2*(Z))` (no intercept), **independent** test sample (first `N` rows).
 
 ### 2. Unaugmented baseline Stage-1 NN family (`run_base_oracle_lp.py` → `outputs/base_oracle_lp_summary.csv`)
 Uses the already-saved unaugmented baseline NN \(\widehat{m}_{\text{base}}(Z)\) (`before_clipping_m_hat` / `test_before_clipping_m_hat`, no NN retraining):
 - **`E`**: Exact 2D LP on `X` only (no intercept, no \(\varphi^*\)), **same** training sample. (Also computed standalone by `run_E.py` → `outputs/E_summary.csv`.)
 - **`E_indep`**: Exact 2D LP on `X` only, **independent** test sample (first `N` rows).
 - **`E_indep_int`**: Exact 3D LP on `(X, 1)`, **independent** test sample (first `N` rows).
-- **`B_base`**: Exact 4D LP on `(X, 1, phi*(Z))`, **same** training sample.
-- **`C_base`**: Exact 4D LP on `(X, 1, phi*(Z))`, **independent** test sample (first `N` rows).
+- **`B_base`**: Exact 4D LP on `(X, phi_1*(Z), phi_2*(Z))` (no intercept), **same** training sample.
+- **`C_base`**: Exact 4D LP on `(X, phi_1*(Z), phi_2*(Z))` (no intercept), **independent** test sample (first `N` rows).
+  *(Note: `B_base` and `C_base` omit an intercept column, so `E_indep_int` and `C_base` are not strictly nested; an oracle-with-intercept control `(X, 1, phi_1*(Z), phi_2*(Z))` will be added in the next experiment.)*
 
 ## Key Findings (\(\sqrt{N}\)-scaled bias, MCSE in parentheses)
 
